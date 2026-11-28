@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from './config';
+import { AnimViewerScene } from './scenes/AnimViewerScene';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { PreloadScene } from './scenes/PreloadScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -20,7 +22,7 @@ const config: Phaser.Types.Core.GameConfig = {
     antialias: true,
     roundPixels: false,
   },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, PreloadScene, GameScene, AnimViewerScene],
 };
 
 const game = new Phaser.Game(config);

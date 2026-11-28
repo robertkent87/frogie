@@ -28,4 +28,5 @@ export const SceneKeys = {
   LevelComplete: 'LevelComplete',
   GameOver: 'GameOver',
   Leaderboard: 'Leaderboard',
+  AnimViewer: 'AnimViewer',
 } as const;

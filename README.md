@@ -31,10 +31,13 @@ Then open the URL that Vite prints. The game is designed for portrait screens at
 | `npm run dev`     | Start the dev server with hot reload |
 | `npm run build`   | Type-check and build to `dist/`      |
 | `npm run preview` | Serve the production build locally   |
+| `npm run pack`    | Rebuild texture atlases from the art |
 | `npm run lint`    | Run ESLint                           |
 | `npm run format`  | Format the code with Prettier        |
 
 Add `?debug` to the URL to show the FPS counter in a production build. It's always on in dev.
+
+Add `?anims` to open the **Anim Viewer**, a debug screen for playing and stepping through every animation and tuning frame rates and sprite origins. `?anims=frog-hop-side` opens a specific animation.
 
 ## Project layout
 
@@ -42,14 +45,19 @@ Add `?debug` to the URL to show the FPS counter in a production build. It's alwa
 src/
   main.ts       # Phaser game config
   config.ts     # constants: design size, tile size, scene keys
-  scenes/       # Boot, Game, and later Preload, Menu, HUD, etc.
+  anims.ts      # every animation, registered in one place
+  generated/    # asset manifest written by `npm run pack`
+  scenes/       # Boot, Preload, Game, AnimViewer, and later Menu, HUD, etc.
   objects/      # Frog, Vehicle, Log, Lane (planned)
   levels/       # level data (planned)
   systems/      # input, scoring, storage (planned)
+scripts/
+  pack-atlases.mjs  # asset pipeline
 public/
   assets/       # source art (not committed to git)
+  packed/       # generated atlases and images (committed)
 ```
 
 ## Assets
 
-The raw art in `public/assets/` is not committed to git. Generated texture atlases, which are much smaller, will be committed once the asset pipeline exists (Milestone 1).
+The raw art in `public/assets/` is not committed to git. `npm run pack` trims it, scales it down to 50%, and packs it into texture atlases in `public/packed/`, along with a typed manifest in `src/generated/assets.ts`. Those generated files are committed, so you only need the raw art if you change it.

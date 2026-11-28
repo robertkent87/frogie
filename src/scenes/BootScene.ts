@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { SceneKeys } from '../config';
 
 /**
- * First scene to run. Will load the tiny assets needed by the Preload
- * scene's progress bar (M1); for now it hands straight over to the game.
+ * First scene to run. The Preload progress bar is drawn with graphics, so
+ * nothing needs loading here yet; it's the place for any assets the loading
+ * screen itself needs (e.g. a logo) later.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -11,6 +12,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start(SceneKeys.Game);
+    this.scene.start(SceneKeys.Preload);
   }
 }
