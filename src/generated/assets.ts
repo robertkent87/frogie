@@ -33,6 +33,10 @@ export const SEQUENCES = {
     SV_Jump: 1,
     SV_JumpToIdle: 10,
     Moving_Preview: 20,
+    Down_Idle: 20,
+    Down_IdleToJump: 7,
+    Down_Jump: 1,
+    Down_JumpToIdle: 13,
   },
   cars: { Car01: 20, Car02: 20, Car03: 20 },
 } as const;
@@ -73,5 +77,11 @@ export const FRAMES = {
   ],
 } as const;
 
+/**
+ * Character anchors as fractions of the frame's source box: the frog's body
+ * centre. Use as the sprite origin so the frog sits centred in its tile.
+ */
+export const ANCHORS = { frog: { x: 0.5, y: 0.5662 } } as const;
+
 /** RGBA texture memory in bytes: raw source files vs. packed output. */
-export const TEXTURE_BYTES = { raw: 188913588, packed: 30876980 } as const;
+export const TEXTURE_BYTES = { raw: 221957620, packed: 32287668 } as const;

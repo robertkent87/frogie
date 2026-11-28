@@ -17,17 +17,33 @@
  *
  * Large or tiling images (backgrounds, lane strips) are only downscaled and
  * written out as single PNGs.
+ *
+ * Down-facing frog frames (`Down_*`) don't exist in the art; they're generated
+ * from the back view with the shadow kept underneath (see lib/frog-down.mjs).
  */
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MaxRectsPacker } from 'maxrects-packer';
 import prettier from 'prettier';
 import sharp from 'sharp';
+import {
+  fitShadow,
+  frogBounds,
+  makeDownFrame,
+  spineLift,
+  spineShadowEllipses,
+  splitFrame,
+} from './lib/frog-down.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = path.join(ROOT, 'public', 'assets');
+const ASSETS = path.join(ROOT, 'public', 'assets');
+// The art pack keeps its PNGs under Png/ (older copies had them at the top level).
+const SRC = existsSync(path.join(ASSETS, 'Png')) ? path.join(ASSETS, 'Png') : ASSETS;
+const SPINE_FROG = path.join(ASSETS, 'Spine', 'Frogie', 'Frogie.json');
+const SPINE_FPS = 30; // the PNG frames were exported from Spine at 30 fps
 const OUT = path.join(ROOT, 'public', 'packed');
 const MANIFEST = path.join(ROOT, 'src', 'generated', 'assets.ts');
 
@@ -54,7 +70,18 @@ const ATLASES = {
       'SV_Jump',
       'SV_JumpToIdle',
       'Moving_Preview',
-    ].map((name) => ({ name, dir: `Frogie/${name}`, group: 'frog' })),
+    ]
+      .map((name) => ({ name, dir: `Frogie/${name}`, group: 'frog' }))
+      .concat(
+        // Generated down-facing frames: `down` names the Spine animation the
+        // source frames were exported from (for the exact shadow and lift).
+        ['Idle', 'IdleToJump', 'Jump', 'JumpToIdle'].map((name) => ({
+          name: `Down_${name}`,
+          dir: `Frogie/${name}`,
+          group: 'frog',
+          down: name,
+        })),
+      ),
   },
   cars: {
     sequences: ['Car01', 'Car02', 'Car03'].map((name) => ({
@@ -192,6 +219,7 @@ async function collectSources(def) {
         file: path.join(dir, f),
         group: seq.group,
         sequence: seq.name,
+        down: seq.down && { anim: seq.down, index: i, count: files.length },
       }),
     );
   }
@@ -200,6 +228,79 @@ async function collectSources(def) {
     sources.push({ frameName: img.name, file: path.join(SRC, img.file), group: img.name });
   }
   return sources;
+}
+
+/**
+ * Shared inputs for generating down-facing frames, computed once:
+ * - the Spine rig (exact shadow ellipse and lift per frame),
+ * - a small constant offset between Spine and canvas coordinates, calibrated by
+ *   fitting the shadow in the first Idle frame, where its rim is fully visible,
+ * - the turning point: the centre of the frog's body in the Idle frames.
+ */
+let downContext;
+function getDownContext() {
+  downContext ??= (async () => {
+    if (!existsSync(SPINE_FROG)) {
+      throw new Error(
+        `Down-facing frames need the Spine rig at ${path.relative(ROOT, SPINE_FROG)}`,
+      );
+    }
+    const spine = JSON.parse(await readFile(SPINE_FROG, 'utf8'));
+    const idleDir = path.join(SRC, 'Frogie', 'Idle');
+    const idleFiles = (await readdir(idleDir))
+      .filter((f) => f.toLowerCase().endsWith('.png'))
+      .sort((a, b) => frameNumber(a) - frameNumber(b));
+
+    const first = await loadRaw(path.join(idleDir, idleFiles[0]));
+    const fit = fitShadow(first);
+    const predicted = spineShadowEllipses(spine, 'Idle', 1, SPINE_FPS)[0];
+    if (!fit) throw new Error('Could not find the shadow in the first Idle frame');
+    const offset = { x: fit.cx - predicted.cx, y: fit.cy - predicted.cy };
+    if (Math.hypot(offset.x, offset.y) > 3 || Math.abs(fit.rx - predicted.rx) > 2) {
+      throw new Error(
+        `Spine shadow doesn't match the PNGs (offset ${offset.x.toFixed(1)},${offset.y.toFixed(1)}); ` +
+          'have the frames been re-exported?',
+      );
+    }
+
+    // Pivot: vertical centre of the frog (shadow removed) across all Idle frames.
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const f of idleFiles) {
+      const raw = await loadRaw(path.join(idleDir, f));
+      const ellipse = shiftEllipse(spineShadowEllipses(spine, 'Idle', 1, SPINE_FPS)[0], offset);
+      const b = frogBounds(splitFrame(raw, ellipse).frog);
+      if (b) {
+        minY = Math.min(minY, b.minY);
+        maxY = Math.max(maxY, b.maxY + 1);
+      }
+    }
+    const pivot = { x: first.width / 2, y: (minY + maxY) / 2 };
+    console.log(
+      `  down frames: spine offset (${offset.x.toFixed(2)}, ${offset.y.toFixed(2)}), ` +
+        `pivot (${pivot.x}, ${pivot.y})`,
+    );
+    return { spine, offset, pivot, cache: new Map() };
+  })();
+  return downContext;
+}
+
+const shiftEllipse = (e, o) => ({ ...e, cx: e.cx + o.x, cy: e.cy + o.y });
+
+/** Generate one down-facing frame from a back-view frame. */
+async function downFrame(raw, { anim, index, count }) {
+  const ctx = await getDownContext();
+  if (!ctx.cache.has(anim)) {
+    ctx.cache.set(anim, {
+      ellipses: spineShadowEllipses(ctx.spine, anim, count, SPINE_FPS),
+      lift: spineLift(ctx.spine, anim, count, SPINE_FPS),
+    });
+  }
+  const { ellipses, lift } = ctx.cache.get(anim);
+  const split = splitFrame(raw, shiftEllipse(ellipses[index], ctx.offset));
+  // Turning about a point raised by the frame's lift keeps the hop rising after
+  // the 180° turn instead of dipping toward the shadow.
+  return makeDownFrame(split, { x: ctx.pivot.x, y: ctx.pivot.y - lift[index] });
 }
 
 function frameNumber(file) {
@@ -214,6 +315,7 @@ async function packAtlas(key, def, stats) {
   const groups = new Map();
   for (const s of sources) {
     s.raw = await loadRaw(s.file);
+    if (s.down) s.raw = await downFrame(s.raw, s.down);
     stats.before += s.raw.width * s.raw.height * 4;
     const b = opaqueBounds(s.raw) ?? { x: 0, y: 0, w: 1, h: 1 };
     const g = groups.get(s.group);
@@ -237,6 +339,18 @@ async function packAtlas(key, def, stats) {
     g.y0 = even(g.y0, -1);
     g.x1 = even(g.x1, 1);
     g.y1 = even(g.y1, 1);
+  }
+
+  // The frog's anchor: its body centre (the down frames' turning point), as a
+  // fraction of the group box, so the game's sprite origin follows the box.
+  const anchors = {};
+  const frogBox = groups.get('frog');
+  if (frogBox && downContext) {
+    const { pivot } = await downContext;
+    anchors.frog = {
+      x: +((pivot.x - frogBox.x0) / (frogBox.x1 - frogBox.x0)).toFixed(4),
+      y: +((pivot.y - frogBox.y0) / (frogBox.y1 - frogBox.y0)).toFixed(4),
+    };
   }
 
   // Pass 2: crop to the group box, downscale, trim.
@@ -346,7 +460,7 @@ async function packAtlas(key, def, stats) {
     if (r.data.sequence) sequences[r.data.sequence] = (sequences[r.data.sequence] ?? 0) + 1;
   }
   const frames = rects.filter((r) => !r.data.sequence).map((r) => r.data.name);
-  return { sequences, frames, pages: packer.bins.length, duplicates: aliases.length };
+  return { sequences, frames, anchors, pages: packer.bins.length, duplicates: aliases.length };
 }
 
 async function packImage(key, file, stats) {
@@ -405,6 +519,12 @@ export const SEQUENCES = ${JSON.stringify(atlasSequences)} as const;
 
 /** Single-image frames per atlas. */
 export const FRAMES = ${JSON.stringify(atlasFrames)} as const;
+
+/**
+ * Character anchors as fractions of the frame's source box: the frog's body
+ * centre. Use as the sprite origin so the frog sits centred in its tile.
+ */
+export const ANCHORS = ${JSON.stringify(Object.assign({}, ...Object.values(atlasInfo).map((a) => a.anchors)))} as const;
 
 /** RGBA texture memory in bytes: raw source files vs. packed output. */
 export const TEXTURE_BYTES = ${JSON.stringify({ raw: stats.before, packed: stats.after })} as const;

@@ -64,3 +64,5 @@ public/
 ## Assets
 
 The raw art in `public/assets/` is not committed to git. `npm run pack` trims it, scales it down to 50%, and packs it into texture atlases in `public/packed/`, along with a typed manifest in `src/generated/assets.ts`. Those generated files are committed, so you only need the raw art if you change it.
+
+The packer reads the PNGs from `public/assets/Png/`. The art has no front-facing frog, so it also generates the down-facing frames from the back view: it removes each frame's shadow, turns the frog 180°, and draws the shadow back underneath. The exact shadow shape and hop height for each frame come from the Spine rig in `public/assets/Spine/Frogie/` (see [scripts/lib/frog-down.mjs](scripts/lib/frog-down.mjs)).

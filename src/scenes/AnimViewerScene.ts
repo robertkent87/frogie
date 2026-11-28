@@ -11,6 +11,9 @@ const STAGE_CX = STAGE.x + STAGE.w / 2;
 const STAGE_CY = STAGE.y + STAGE.h / 2;
 const LIST_Y = 92;
 const ROW_H = 32;
+/** The animation list is laid out in two columns so it fits above the stage. */
+const LIST_ROWS = Math.ceil(ALL_ANIM_KEYS.length / 2);
+const LIST_COL_W = (GAME_WIDTH - 48) / 2;
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -56,7 +59,10 @@ export class AnimViewerScene extends Phaser.Scene {
 
     ALL_ANIM_KEYS.forEach((key, i) => {
       const row = this.add
-        .text(24, LIST_Y + i * ROW_H, key, { fontFamily: 'monospace', fontSize: '24px' })
+        .text(24 + Math.floor(i / LIST_ROWS) * LIST_COL_W, LIST_Y + (i % LIST_ROWS) * ROW_H, key, {
+          fontFamily: 'monospace',
+          fontSize: '22px',
+        })
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => this.select(i));
       this.rows.push(row);

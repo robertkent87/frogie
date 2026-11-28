@@ -131,7 +131,7 @@ A portrait, mobile-first 2D road-crossing game built with **Phaser + Vite + Type
 
 ## Open questions (they can wait until the milestone that needs them)
 
-1. **Down hops (M2):** there's no front-facing frog art. Options are to (a) keep the back view and just move down, (b) rotate the back-view sprite 180°, or (c) use the side view. I'd start with (a). 2. Go with B, rotate the back view sprite 180°, and we'll see how that looks.
+1. **Down hops (M2):** there's no front-facing frog art. Options are to (a) keep the back view and just move down, (b) rotate the back-view sprite 180°, or (c) use the side view. I'd start with (a). 2. Go with B, rotate the back view sprite 180°, and we'll see how that looks. **Update:** rotating the whole sprite put the shadow above the frog, so the packer now generates dedicated `Down_*` frames: the back view turned 180° with its shadow redrawn underneath.
 2. **Time limit (M5):** should levels be timed, or only give a bonus for speed? 3. No time limit.
 3. **Level count and length (M5):** does 8–10 single-screen levels sound right, or do you want taller levels where the camera scrolls within each one? 4. That sounds right for now.
 4. **Audio (M7):** do you have sound assets, or should we use free CC0 sources (for example Kenney or freesound)?
