@@ -35,7 +35,9 @@ Then open the URL that Vite prints. The game is designed for portrait screens at
 | `npm run lint`    | Run ESLint                           |
 | `npm run format`  | Format the code with Prettier        |
 
-Add `?debug` to the URL to show the FPS counter in a production build. It's always on in dev.
+**Controls:** arrow keys or WASD, swipe in any direction, or tap beside Frogie to hop that way.
+
+Add `?debug` to the URL to show the debug readout in a production build. It's always on in dev. In the game, press **G** (or add `?grid`) to show the grid, lane types, and blocked cells, and **V** to open the Anim Viewer.
 
 Add `?anims` to open the **Anim Viewer**, a debug screen for playing and stepping through every animation and tuning frame rates and sprite origins. `?anims=frog-hop-side` opens a specific animation.
 
@@ -44,13 +46,14 @@ Add `?anims` to open the **Anim Viewer**, a debug screen for playing and steppin
 ```
 src/
   main.ts       # Phaser game config
-  config.ts     # constants: design size, tile size, scene keys
+  config.ts     # constants: design size, 80 px grid (9×16), hop timings
   anims.ts      # every animation, registered in one place
   generated/    # asset manifest written by `npm run pack`
   scenes/       # Boot, Preload, Game, AnimViewer, and later Menu, HUD, etc.
-  objects/      # Frog, Vehicle, Log, Lane (planned)
-  levels/       # level data (planned)
-  systems/      # input, scoring, storage (planned)
+  objects/      # Frog, Level (lane rendering), props; later Vehicle, Log
+  levels/       # level data: one lane per row, top to bottom
+  systems/      # grid helpers, input (keys, swipe, tap); later scoring, storage
+  fx/           # visual effects (idle breathe)
 scripts/
   pack-atlases.mjs  # asset pipeline
 public/

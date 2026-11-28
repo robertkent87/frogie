@@ -21,6 +21,12 @@ export const AnimKeys = {
   FrogHopUp: 'frog-hop-up',
   FrogIdleSide: 'frog-idle-side',
   FrogHopSide: 'frog-hop-side',
+  // The hop split in two for gameplay: take-off plays during the move tween,
+  // landing plays after it and can be cut short by the next hop.
+  FrogTakeoffUp: 'frog-takeoff-up',
+  FrogLandUp: 'frog-land-up',
+  FrogTakeoffSide: 'frog-takeoff-side',
+  FrogLandSide: 'frog-land-side',
   FrogPreview: 'frog-preview',
   Car1Drive: 'car1-drive',
   Car2Drive: 'car2-drive',
@@ -34,7 +40,9 @@ export type AnimKey = (typeof AnimKeys)[keyof typeof AnimKeys];
  * Tune these in the Anim Viewer (`?anims`).
  */
 export const ORIGINS: Record<Atlas, { x: number; y: number }> = {
-  frog: { x: 0.5, y: 0.5 },
+  // The frog's body centre (idle art spans y 31–106 of the 121 px box), so the
+  // frog sits centred in its tile and stays in place when rotated 180°.
+  frog: { x: 0.5, y: 0.56 },
   cars: { x: 0.5, y: 0.5 },
 };
 
@@ -81,6 +89,22 @@ const DEFS: Phaser.Types.Animations.Animation[] = [
     frameRate: 48,
     repeat: 0,
   },
+  // Frame rates below are for the viewer; the Frog plays these with a fixed
+  // `duration` (HOP_MS / LAND_MS in config.ts) so they always match the movement.
+  {
+    key: AnimKeys.FrogTakeoffUp,
+    frames: [...seq('frog', 'IdleToJump'), ...seq('frog', 'Jump')],
+    frameRate: 48,
+    repeat: 0,
+  },
+  { key: AnimKeys.FrogLandUp, frames: seq('frog', 'JumpToIdle'), frameRate: 48, repeat: 0 },
+  {
+    key: AnimKeys.FrogTakeoffSide,
+    frames: [...seq('frog', 'SV_IdleToJump'), ...seq('frog', 'SV_Jump')],
+    frameRate: 48,
+    repeat: 0,
+  },
+  { key: AnimKeys.FrogLandSide, frames: seq('frog', 'SV_JumpToIdle'), frameRate: 48, repeat: 0 },
   {
     key: AnimKeys.FrogPreview,
     frames: seq('frog', 'Moving_Preview'),

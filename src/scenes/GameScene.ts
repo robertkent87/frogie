@@ -1,91 +1,97 @@
 import Phaser from 'phaser';
-import { AnimKeys, IDLE_BREATHE, ORIGINS } from '../anims';
-import { Breathe } from '../fx/Breathe';
-import {
-  DEBUG,
-  GAME_HEIGHT,
-  GAME_WIDTH,
-  GRID_COLS,
-  GRID_ROWS,
-  SceneKeys,
-  TILE_SIZE,
-} from '../config';
+import { DEBUG, GAME_HEIGHT, GAME_WIDTH, SceneKeys } from '../config';
+import { LEVELS } from '../levels';
+import { Frog, FrogEvents } from '../objects/Frog';
+import { Depth, Level } from '../objects/Level';
+import { HopInput } from '../systems/input';
 
 /**
- * Placeholder game scene for M0: a green field with a faint tile grid and a
- * label, so it's easy to check scaling and letterboxing on any screen.
+ * Plays one level: draws it, spawns Frogie at the start cell and routes input
+ * to hops. Cars (M3), logs (M4) and scoring/progression (M5) build on this.
+ *
+ * Debug keys (dev builds or `?debug`): G grid overlay · V Anim Viewer.
  */
 export class GameScene extends Phaser.Scene {
-  private fpsText?: Phaser.GameObjects.Text;
+  private level!: Level;
+  private frog!: Frog;
+  private debugText?: Phaser.GameObjects.Text;
+  private showGrid = false;
 
   constructor() {
     super(SceneKeys.Game);
   }
 
   create(): void {
-    this.drawGrid();
+    this.level = new Level(this, LEVELS[0]);
+    this.frog = new Frog(this, this.level, this.level.start.col, this.level.start.row);
+    new HopInput(
+      this,
+      () => this.frog,
+      (dir) => this.frog.requestHop(dir),
+    );
 
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 200, 'Frogie\n720 × 1280', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '64px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        align: 'center',
-        stroke: '#1d3b1a',
-        strokeThickness: 8,
-      })
-      .setOrigin(0.5);
+    this.frog.on(FrogEvents.Landed, (_col: number, row: number) => {
+      if (this.level.isGoal(row)) this.reachGoal();
+    });
 
-    // Proof that the packed atlases and animations load.
-    const { x, y } = ORIGINS.frog;
-    const frog = this.add
-      .sprite(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 40, 'frog')
-      .setOrigin(x, y)
-      .play(AnimKeys.FrogIdleUp);
-    new Breathe(frog, IDLE_BREATHE);
-
-    if (DEBUG) {
-      this.fpsText = this.add
-        .text(12, 12, '', { fontFamily: 'monospace', fontSize: '24px', color: '#ffffff' })
-        .setDepth(1000);
-
-      this.add
-        .text(GAME_WIDTH / 2, GAME_HEIGHT - 140, '[ Anim Viewer ]', {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '36px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-          backgroundColor: '#1d3b1a',
-          padding: { x: 20, y: 12 },
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.scene.start(SceneKeys.AnimViewer));
-      this.input.keyboard?.once('keydown-V', () => this.scene.start(SceneKeys.AnimViewer));
-    }
+    if (DEBUG) this.setupDebug();
   }
 
   override update(): void {
-    if (this.fpsText) {
-      const { width, height } = this.scale.displaySize;
-      this.fpsText.setText(
-        `${this.game.loop.actualFps.toFixed(0)} fps\n${Math.round(width)}×${Math.round(height)} css px`,
+    if (this.debugText) {
+      const f = this.frog;
+      this.debugText.setText(
+        `${this.game.loop.actualFps.toFixed(0)} fps  cell ${f.col},${f.row}  ${f.hopState}  ` +
+          `facing ${f.facing}\nG grid · V anim viewer`,
       );
     }
   }
 
-  /** Faint tile grid plus a border that marks the exact edges of the design area. */
-  private drawGrid(): void {
-    const g = this.add.graphics();
-    g.lineStyle(1, 0xffffff, 0.15);
-    for (let c = 1; c <= GRID_COLS; c++) {
-      g.lineBetween(c * TILE_SIZE, 0, c * TILE_SIZE, GAME_HEIGHT);
+  /** Placeholder until M5's Level Complete flow: celebrate briefly, then respawn. */
+  private reachGoal(): void {
+    this.frog.locked = true;
+    const text = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'Goal!', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '96px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#1d3b1a',
+        strokeThickness: 12,
+      })
+      .setOrigin(0.5)
+      .setDepth(Depth.Debug)
+      .setScale(0.4);
+    this.tweens.add({ targets: text, scale: 1, duration: 300, ease: 'Back.easeOut' });
+    this.time.delayedCall(1000, () => {
+      text.destroy();
+      this.frog.teleport(this.level.start.col, this.level.start.row);
+      this.frog.locked = false;
+    });
+  }
+
+  private setupDebug(): void {
+    this.debugText = this.add
+      .text(GAME_WIDTH - 4, 4, '', {
+        fontFamily: 'monospace',
+        fontSize: '14px',
+        color: '#ffffff',
+        backgroundColor: '#00000066',
+        padding: { x: 4, y: 2 },
+        align: 'right',
+      })
+      .setOrigin(1, 0)
+      .setDepth(Depth.Debug + 1);
+
+    const kb = this.input.keyboard;
+    kb?.on('keydown-G', () => {
+      this.showGrid = !this.showGrid;
+      this.level.setDebugVisible(this.showGrid);
+    });
+    kb?.once('keydown-V', () => this.scene.start(SceneKeys.AnimViewer));
+    if (new URLSearchParams(window.location.search).has('grid')) {
+      this.showGrid = true;
+      this.level.setDebugVisible(true);
     }
-    for (let r = 1; r <= GRID_ROWS; r++) {
-      g.lineBetween(0, r * TILE_SIZE, GAME_WIDTH, r * TILE_SIZE);
-    }
-    g.lineStyle(6, 0xffffff, 0.6);
-    g.strokeRect(3, 3, GAME_WIDTH - 6, GAME_HEIGHT - 6);
   }
 }
